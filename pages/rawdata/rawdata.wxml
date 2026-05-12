@@ -1,0 +1,67 @@
+<view class="container">
+  <!-- 实时原始数据流 -->
+  <view class="card">
+    <view class="card-title">实时数据流</view>
+    <view wx:if="{{!connected}}" class="hint-text">
+      请先连接设备
+    </view>
+    <view wx:elif="{{!rawDataEnabled}}" class="hint-text">
+      原始数据记录已关闭，请在设置中开启
+    </view>
+    <view wx:else class="data-stream">
+      <view class="data-header">
+        <text class="col-t">时间(ms)</text>
+        <text class="col-val">GX</text>
+        <text class="col-val">GY</text>
+        <text class="col-val">GZ</text>
+        <text class="col-val">AX</text>
+        <text class="col-val">AY</text>
+        <text class="col-val">AZ</text>
+      </view>
+      <scroll-view scroll-y class="data-scroll" scroll-into-view="{{scrollTarget}}">
+        <view
+          wx:for="{{recentFrames}}"
+          wx:key="id"
+          id="frame_{{item.id}}"
+          class="data-row"
+        >
+          <text class="col-t">{{item.t}}</text>
+          <text class="col-val">{{item.gx}}</text>
+          <text class="col-val">{{item.gy}}</text>
+          <text class="col-val">{{item.gz}}</text>
+          <text class="col-val">{{item.ax}}</text>
+          <text class="col-val">{{item.ay}}</text>
+          <text class="col-val">{{item.az}}</text>
+        </view>
+      </scroll-view>
+      <view class="frame-counter">
+        已接收: {{frameCount}} 帧
+      </view>
+    </view>
+  </view>
+
+  <!-- 历史记录原始数据 -->
+  <view class="card">
+    <view class="card-title">已保存的原始数据</view>
+    <view wx:if="{{savedSessions.length === 0}}" class="hint-text">
+      暂无已保存的原始数据
+    </view>
+    <view wx:else class="saved-list">
+      <view
+        wx:for="{{savedSessions}}"
+        wx:key="sessionId"
+        class="saved-item"
+      >
+        <view class="saved-info">
+          <text class="saved-name">{{item.sessionId}}</text>
+          <text class="saved-count">{{item.frameCount}} 帧</text>
+        </view>
+        <view class="saved-actions">
+          <view class="action-btn export-btn" catchtap="exportRawData" data-session-id="{{item.sessionId}}">
+            导出
+          </view>
+        </view>
+      </view>
+    </view>
+  </view>
+</view>

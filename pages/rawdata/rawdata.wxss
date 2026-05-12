@@ -1,0 +1,101 @@
+.hint-text {
+  text-align: center;
+  padding: 40rpx;
+  font-size: 28rpx;
+  color: #999;
+}
+
+.data-stream {
+  margin-top: 16rpx;
+}
+
+.data-header {
+  display: flex;
+  padding: 12rpx 0;
+  border-bottom: 2rpx solid #eee;
+  font-size: 20rpx;
+  color: #999;
+  font-weight: 500;
+}
+
+.data-scroll {
+  height: 500rpx;
+}
+
+.data-row {
+  display: flex;
+  padding: 8rpx 0;
+  border-bottom: 1rpx solid #f8f8f8;
+  font-size: 20rpx;
+  font-family: 'Courier New', monospace;
+}
+
+.col-t {
+  flex: 0 0 120rpx;
+  text-align: right;
+  padding-right: 10rpx;
+  color: #999;
+}
+
+.col-val {
+  flex: 1;
+  text-align: right;
+  padding-right: 6rpx;
+}
+
+.frame-counter {
+  text-align: center;
+  padding: 16rpx;
+  font-size: 24rpx;
+  color: #999;
+  border-top: 1rpx solid #eee;
+  margin-top: 10rpx;
+}
+
+.saved-list {
+  margin-top: 16rpx;
+}
+
+.saved-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 20rpx 0;
+  border-bottom: 1rpx solid #f0f0f0;
+}
+
+.saved-item:last-child {
+  border-bottom: none;
+}
+
+.saved-info {
+  display: flex;
+  flex-direction: column;
+  gap: 6rpx;
+}
+
+.saved-name {
+  font-size: 28rpx;
+  font-weight: 500;
+}
+
+.saved-count {
+  font-size: 22rpx;
+  color: #999;
+}
+
+.saved-actions {
+  display: flex;
+  gap: 16rpx;
+}
+
+.action-btn {
+  font-size: 24rpx;
+  padding: 10rpx 24rpx;
+  border-radius: 8rpx;
+}
+
+.export-btn {
+  background: #e8f0fe;
+  color: #1a73e8;
+}

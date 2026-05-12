@@ -1,0 +1,82 @@
+<view class="container">
+  <view wx:if="{{!session}}" class="empty-state">
+    <text>记录不存在</text>
+  </view>
+
+  <block wx:else>
+    <!-- 概要信息 -->
+    <view class="card summary-card">
+      <view class="summary-header">
+        <text class="summary-date">{{dateStr}}</text>
+        <text class="summary-duration">时长: {{durationStr}}</text>
+      </view>
+      <view class="summary-stats">
+        <view class="summary-stat">
+          <text class="stat-value-lg">{{session.hitCount}}</text>
+          <text class="stat-label">击球数</text>
+        </view>
+        <view class="summary-stat highlight">
+          <text class="stat-value-lg">{{session.maxSpeed}}</text>
+          <text class="stat-label">最快 km/h</text>
+        </view>
+        <view class="summary-stat">
+          <text class="stat-value-lg">{{session.avgSpeed}}</text>
+          <text class="stat-label">平均 km/h</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 每拍速度列表 -->
+    <view class="card">
+      <view class="card-title">每拍速度明细</view>
+      <view class="hit-list">
+        <view class="hit-header">
+          <text class="col-index">#</text>
+          <text class="col-time">时间</text>
+          <text class="col-speed">速度</text>
+          <text class="col-drop">掉拍</text>
+          <text class="col-axial">内旋</text>
+        </view>
+        <block
+          wx:for="{{session.hits}}"
+          wx:key="index"
+        >
+          <view
+            class="hit-row {{item.speed_kmh === session.maxSpeed ? 'max-speed' : ''}}"
+            bindtap="toggleExpand"
+            data-index="{{index}}"
+          >
+            <text class="col-index">{{item.index}}</text>
+            <text class="col-time">{{item.timeStr}}</text>
+            <text class="col-speed">{{item.speed_kmh}}</text>
+            <text class="col-drop">{{item.dropLabel}}</text>
+            <text class="col-axial">{{item.axialLabel}}</text>
+          </view>
+          <!-- v1.1 展开详情 -->
+          <view wx:if="{{expandedIndex === index}}" class="hit-expand">
+            <view class="expand-row">
+              <text class="expand-label">速度</text>
+              <text class="expand-value">{{item.speed_kmh}} km/h / {{item.speed_mph}} mph</text>
+            </view>
+            <view wx:if="{{item.dropScore > 0}}" class="expand-row">
+              <text class="expand-label">掉拍头得分</text>
+              <text class="expand-value">{{item.dropScore}}% (偏转 {{item.dropAngleDeg}}°)</text>
+            </view>
+            <view wx:if="{{item.peakAxialRotation > 0}}" class="expand-row">
+              <text class="expand-label">峰值旋转速度</text>
+              <text class="expand-value">{{item.peakAxialRotation}} rad/s (参考)</text>
+            </view>
+            <view class="expand-feedback">
+              <text>{{item.detailFeedback}}</text>
+            </view>
+          </view>
+        </block>
+      </view>
+    </view>
+
+    <!-- 导出按钮 -->
+    <view class="action-area">
+      <button class="btn-primary" bindtap="exportCSV">导出 CSV</button>
+    </view>
+  </block>
+</view>

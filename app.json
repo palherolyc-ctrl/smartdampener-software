@@ -1,0 +1,50 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/monitor/monitor",
+    "pages/history/history",
+    "pages/detail/detail",
+    "pages/rawdata/rawdata",
+    "pages/settings/settings"
+  ],
+  "window": {
+    "navigationBarBackgroundColor": "#1a73e8",
+    "navigationBarTitleText": "智能网球避震器",
+    "navigationBarTextStyle": "white",
+    "backgroundColor": "#f5f5f5",
+    "backgroundTextStyle": "dark"
+  },
+  "tabBar": {
+    "color": "#999999",
+    "selectedColor": "#1a73e8",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "black",
+    "list": [
+      {
+        "pagePath": "pages/index/index",
+        "text": "连接",
+        "iconPath": "images/icon_connect.png",
+        "selectedIconPath": "images/icon_connect_sel.png"
+      },
+      {
+        "pagePath": "pages/monitor/monitor",
+        "text": "监测",
+        "iconPath": "images/icon_monitor.png",
+        "selectedIconPath": "images/icon_monitor_sel.png"
+      },
+      {
+        "pagePath": "pages/history/history",
+        "text": "历史",
+        "iconPath": "images/icon_history.png",
+        "selectedIconPath": "images/icon_history_sel.png"
+      },
+      {
+        "pagePath": "pages/settings/settings",
+        "text": "设置",
+        "iconPath": "images/icon_settings.png",
+        "selectedIconPath": "images/icon_settings_sel.png"
+      }
+    ]
+  },
+  "sitemapLocation": "sitemap.json"
+}

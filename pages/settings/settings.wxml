@@ -1,0 +1,98 @@
+<view class="container">
+  <!-- 速度单位 -->
+  <view class="card">
+    <view class="card-title">速度单位</view>
+    <view class="setting-options">
+      <view
+        class="option-item {{unit === 'kmh' ? 'active' : ''}}"
+        bindtap="setUnit"
+        data-unit="kmh"
+      >
+        <text class="option-label">km/h</text>
+        <text class="option-desc">公里/小时</text>
+      </view>
+      <view
+        class="option-item {{unit === 'mph' ? 'active' : ''}}"
+        bindtap="setUnit"
+        data-unit="mph"
+      >
+        <text class="option-label">mph</text>
+        <text class="option-desc">英里/小时</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 旋转半径 -->
+  <view class="card">
+    <view class="card-title">等效旋转半径 R</view>
+    <view class="setting-desc">
+      击球时前臂旋转中心到拍头的等效距离，影响速度计算。默认 30cm 适用于大多数挥拍动作。
+    </view>
+    <view class="radius-input-row">
+      <slider
+        min="20"
+        max="50"
+        value="{{radiusSlider}}"
+        bindchange="onRadiusSliderChange"
+        activeColor="#1a73e8"
+        block-size="20"
+        show-value="{{false}}"
+        class="radius-slider"
+      />
+      <view class="radius-value">{{radiusSlider}} cm</view>
+    </view>
+    <view class="radius-presets">
+      <view class="preset-btn {{radiusSlider == 25 ? 'active-preset' : ''}}" bindtap="setRadius" data-value="0.25">紧凑 (25cm)</view>
+      <view class="preset-btn {{radiusSlider == 30 ? 'active-preset' : ''}}" bindtap="setRadius" data-value="0.30">标准 (30cm)</view>
+      <view class="preset-btn {{radiusSlider == 35 ? 'active-preset' : ''}}" bindtap="setRadius" data-value="0.35">宽幅 (35cm)</view>
+    </view>
+  </view>
+
+  <!-- 语音播报 -->
+  <view class="card">
+    <view class="setting-row">
+      <view>
+        <text class="setting-label">语音播报</text>
+        <text class="setting-sub">检测到击球后自动播报速度</text>
+      </view>
+      <switch checked="{{voiceEnabled}}" bindchange="toggleVoice" color="#1a73e8" />
+    </view>
+  </view>
+
+  <!-- 原始数据记录 -->
+  <view class="card">
+    <view class="setting-row">
+      <view>
+        <text class="setting-label">原始数据记录</text>
+        <text class="setting-sub">记录所有传感器原始数据帧（占用较多存储空间）</text>
+      </view>
+      <switch checked="{{rawDataEnabled}}" bindchange="toggleRawData" color="#1a73e8" />
+    </view>
+  </view>
+
+  <!-- 原始数据入口 -->
+  <view class="card" bindtap="goToRawData">
+    <view class="setting-row nav-row">
+      <text class="setting-label">查看原始数据</text>
+      <text class="nav-arrow">›</text>
+    </view>
+  </view>
+
+  <!-- 关于 -->
+  <view class="card about-card">
+    <view class="card-title">关于</view>
+    <view class="about-info">
+      <text>智能网球避震器 v1.0</text>
+      <text class="about-sub">传感器: LSM6DSVTR (±4000 dps / ±16g)</text>
+      <text class="about-sub">采样率: 62.5 Hz</text>
+      <text class="about-sub">蓝牙模组: 安信可 PB-03</text>
+    </view>
+  </view>
+
+  <!-- 清除数据 -->
+  <view class="card">
+    <view class="danger-btn" bindtap="clearAllData">
+      清除所有数据
+    </view>
+  </view>
+</view>

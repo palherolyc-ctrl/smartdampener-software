@@ -1,0 +1,180 @@
+.status-bar {
+  padding: 20rpx 30rpx;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.status-row {
+  display: flex;
+  align-items: center;
+  font-size: 28rpx;
+}
+
+.not-connected-text {
+  color: #999;
+}
+
+.practice-time {
+  font-size: 26rpx;
+  color: #666;
+}
+
+.no-connect-hint {
+  text-align: center;
+  padding: 80rpx 30rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20rpx;
+}
+
+.hint-icon {
+  font-size: 80rpx;
+}
+
+.hint-title {
+  font-size: 36rpx;
+  font-weight: 600;
+  color: #333;
+}
+
+.hint-desc {
+  font-size: 28rpx;
+  color: #999;
+}
+
+.speed-display-area {
+  margin-top: 10rpx;
+}
+
+.speed-card {
+  text-align: center;
+  padding: 60rpx 30rpx 40rpx;
+}
+
+.speed-value {
+  font-size: 160rpx;
+  font-weight: 700;
+  color: #1a73e8;
+  line-height: 1;
+  transition: transform 0.15s ease;
+}
+
+.speed-value.animating {
+  transform: scale(1.1);
+}
+
+.speed-unit {
+  font-size: 36rpx;
+  color: #666;
+  margin-top: 16rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.unit-switch-hint {
+  font-size: 22rpx;
+  color: #bbb;
+  margin-top: 6rpx;
+}
+
+.saturated-warning {
+  margin-top: 20rpx;
+  font-size: 24rpx;
+  color: #ff9800;
+  background: #fff3e0;
+  padding: 10rpx 20rpx;
+  border-radius: 8rpx;
+  display: inline-block;
+}
+
+.stats-card {
+  padding: 30rpx;
+}
+
+.stats-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+}
+
+.stat-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10rpx;
+}
+
+.stat-label {
+  font-size: 24rpx;
+  color: #999;
+}
+
+.stat-value {
+  font-size: 36rpx;
+  font-weight: 600;
+  color: #333;
+}
+
+.stat-divider {
+  width: 1rpx;
+  height: 60rpx;
+  background: #eee;
+}
+
+.voice-card {
+  padding: 20rpx 30rpx;
+}
+
+.voice-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 30rpx;
+}
+
+.action-area {
+  margin-top: 20rpx;
+}
+
+/* v1.2 动作反馈卡片 */
+.motion-feedback-card {
+  padding: 24rpx 30rpx;
+}
+
+.feedback-cols {
+  display: flex;
+  justify-content: space-around;
+}
+
+.feedback-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8rpx;
+}
+
+.feedback-label {
+  font-size: 24rpx;
+  color: #999;
+}
+
+.feedback-value {
+  font-size: 36rpx;
+  font-weight: 600;
+}
+
+.feedback-good {
+  color: #4caf50;
+}
+
+.feedback-fair {
+  color: #ff9800;
+}
+
+.feedback-weak {
+  color: #999;
+}
+

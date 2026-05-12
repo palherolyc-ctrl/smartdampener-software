@@ -1,0 +1,62 @@
+<view class="container">
+  <!-- 连接状态卡片 -->
+  <view class="card status-card">
+    <view class="status-row">
+      <view class="status-dot {{connectionState === 'connected' ? 'connected' : connectionState === 'connecting' ? 'connecting' : 'disconnected'}}"></view>
+      <text class="status-text">{{statusText}}</text>
+    </view>
+    <view wx:if="{{connectedDevice}}" class="device-info">
+      <text>{{connectedDevice}}</text>
+    </view>
+  </view>
+
+  <!-- 操作按钮 -->
+  <view class="card action-card">
+    <button wx:if="{{connectionState === 'disconnected'}}" class="btn-primary" bindtap="startScan" disabled="{{scanning}}">
+      {{scanning ? '扫描中...' : '扫描设备'}}
+    </button>
+    <button wx:if="{{connectionState === 'connected'}}" class="btn-danger" bindtap="disconnectDevice">
+      断开连接
+    </button>
+    <button wx:if="{{connectionState === 'connecting'}}" class="btn-primary disabled" disabled>
+      连接中...
+    </button>
+  </view>
+
+  <!-- 设备列表 -->
+  <view wx:if="{{devices.length > 0}}" class="card">
+    <view class="card-title">发现的设备</view>
+    <view class="device-list">
+      <view
+        wx:for="{{devices}}"
+        wx:key="deviceId"
+        class="device-item {{item.isTarget ? 'target' : ''}}"
+        bindtap="connectDevice"
+        data-device-id="{{item.deviceId}}"
+        data-device-name="{{item.name}}"
+      >
+        <view class="device-name">
+          <text>{{item.name}}</text>
+          <text wx:if="{{item.isTarget}}" class="tag-target">目标设备</text>
+        </view>
+        <view class="device-meta">
+          <text class="rssi">信号: {{item.RSSI}} dBm</text>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 提示 -->
+  <view wx:if="{{scanning && devices.length === 0}}" class="hint-text">
+    正在搜索附近的蓝牙设备...
+  </view>
+
+  <view class="card tips-card">
+    <view class="card-title">使用说明</view>
+    <view class="tip-item">1. 确保手机蓝牙已开启</view>
+    <view class="tip-item">2. 将避震器安装在球拍上并开机</view>
+    <view class="tip-item">3. 点击"扫描设备"查找避震器</view>
+    <view class="tip-item">4. 点击列表中的设备进行连接</view>
+    <view class="tip-item">5. 连接成功后前往"监测"页面开始练习</view>
+  </view>
+</view>

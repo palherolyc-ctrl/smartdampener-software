@@ -1,0 +1,134 @@
+.setting-options {
+  display: flex;
+  gap: 20rpx;
+  margin-top: 16rpx;
+}
+
+.option-item {
+  flex: 1;
+  text-align: center;
+  padding: 24rpx;
+  border: 2rpx solid #e0e0e0;
+  border-radius: 12rpx;
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+}
+
+.option-item.active {
+  border-color: #1a73e8;
+  background: #e8f0fe;
+}
+
+.option-label {
+  font-size: 34rpx;
+  font-weight: 600;
+}
+
+.option-item.active .option-label {
+  color: #1a73e8;
+}
+
+.option-desc {
+  font-size: 22rpx;
+  color: #999;
+}
+
+.setting-desc {
+  font-size: 24rpx;
+  color: #666;
+  line-height: 1.6;
+  margin-bottom: 20rpx;
+}
+
+.radius-input-row {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+}
+
+.radius-slider {
+  flex: 1;
+}
+
+.radius-value {
+  font-size: 36rpx;
+  font-weight: 600;
+  color: #1a73e8;
+  min-width: 120rpx;
+  text-align: center;
+}
+
+.radius-presets {
+  display: flex;
+  gap: 16rpx;
+  margin-top: 20rpx;
+}
+
+.preset-btn {
+  flex: 1;
+  text-align: center;
+  font-size: 22rpx;
+  padding: 14rpx 0;
+  background: #f5f5f5;
+  border-radius: 8rpx;
+  color: #666;
+}
+
+.preset-btn.active-preset {
+  background: #e8f0fe;
+  color: #1a73e8;
+}
+
+.setting-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.setting-label {
+  font-size: 30rpx;
+  font-weight: 500;
+  display: block;
+}
+
+.setting-sub {
+  font-size: 22rpx;
+  color: #999;
+  display: block;
+  margin-top: 6rpx;
+  line-height: 1.4;
+}
+
+.nav-row {
+  padding: 10rpx 0;
+}
+
+.nav-arrow {
+  font-size: 40rpx;
+  color: #ccc;
+}
+
+.about-card {
+  padding: 30rpx;
+}
+
+.about-info {
+  display: flex;
+  flex-direction: column;
+  gap: 10rpx;
+  font-size: 28rpx;
+  color: #333;
+}
+
+.about-sub {
+  font-size: 24rpx;
+  color: #999;
+}
+
+.danger-btn {
+  text-align: center;
+  color: #e53935;
+  font-size: 30rpx;
+  padding: 10rpx 0;
+}

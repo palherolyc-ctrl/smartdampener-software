@@ -1,0 +1,45 @@
+<view class="container">
+  <view wx:if="{{sessions.length === 0}}" class="empty-state">
+    <text class="empty-icon">📋</text>
+    <text class="empty-text">暂无练习记录</text>
+    <text class="empty-hint">连接设备并开始练习后，记录将自动保存在这里</text>
+  </view>
+
+  <view wx:else class="session-list">
+    <view
+      wx:for="{{sessions}}"
+      wx:key="sessionId"
+      class="card session-item"
+      bindtap="viewDetail"
+      data-session-id="{{item.sessionId}}"
+    >
+      <view class="session-header">
+        <text class="session-date">{{item.dateStr}}</text>
+        <text class="session-duration">{{item.durationStr}}</text>
+      </view>
+      <view class="session-stats">
+        <view class="session-stat">
+          <text class="stat-num">{{item.hitCount}}</text>
+          <text class="stat-label">击球数</text>
+        </view>
+        <view class="session-stat">
+          <text class="stat-num">{{item.maxSpeed}}</text>
+          <text class="stat-label">最快 km/h</text>
+        </view>
+        <view class="session-stat">
+          <text class="stat-num">{{item.avgSpeed}}</text>
+          <text class="stat-label">平均 km/h</text>
+        </view>
+      </view>
+
+      <view class="session-actions" catchtap="">
+        <view class="action-btn export-btn" catchtap="exportSession" data-session-id="{{item.sessionId}}">
+          导出
+        </view>
+        <view class="action-btn delete-btn" catchtap="deleteSession" data-session-id="{{item.sessionId}}">
+          删除
+        </view>
+      </view>
+    </view>
+  </view>
+</view>

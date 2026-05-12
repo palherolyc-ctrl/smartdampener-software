@@ -1,0 +1,4 @@
+Index,Timestamp,Speed_kmh,Speed_mph,Omega_Y,Omega_Z,Omega_Total,Saturated,HasRacketDrop,DropAmplitude,DropToContactMs,AxialRotationRatio,PeakAxialRotation
+1,2026-03-28T09:25:04.537Z,63.4,39.4,-23.48,10.97,25.91,false,false,0,0,9.8,9.78
+2,2026-03-28T09:25:17.797Z,60.7,37.7,-24.29,4.97,24.79,false,false,0,0,6.5,8.48
+3,2026-03-28T09:25:30.110Z,58.5,36.4,-18.81,14.75,23.9,false,false,0,0,20.3,21.71

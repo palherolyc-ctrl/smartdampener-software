@@ -1,0 +1,84 @@
+<view class="container">
+  <!-- 连接状态栏 -->
+  <view class="card status-bar">
+    <view class="status-row">
+      <view class="status-dot {{connected ? 'connected' : 'disconnected'}}"></view>
+      <text wx:if="{{connected}}">已连接: {{deviceName}}</text>
+      <text wx:else class="not-connected-text">未连接设备</text>
+    </view>
+    <view wx:if="{{practicing}}" class="practice-time">
+      练习时长: {{practiceTime}}
+    </view>
+  </view>
+
+  <!-- 未连接提示 -->
+  <view wx:if="{{!connected}}" class="card no-connect-hint">
+    <text class="hint-icon">📡</text>
+    <text class="hint-title">请先连接设备</text>
+    <text class="hint-desc">前往"连接"页面扫描并连接智能避震器</text>
+  </view>
+
+  <!-- 速度显示区域 -->
+  <view wx:if="{{connected}}" class="speed-display-area">
+    <view class="card speed-card">
+      <view class="speed-value {{speedAnimating ? 'animating' : ''}}">
+        {{displaySpeed > 0 ? displaySpeed : '--'}}
+      </view>
+      <view class="speed-unit" bindtap="toggleUnit">
+        {{unit === 'kmh' ? 'km/h' : 'mph'}}
+        <text class="unit-switch-hint">点击切换</text>
+      </view>
+      <view wx:if="{{saturatedWarning}}" class="saturated-warning">
+        ⚠ 速度可能被低估（传感器饱和）
+      </view>
+    </view>
+
+    <!-- 统计信息 -->
+    <view class="card stats-card">
+      <view class="stats-row">
+        <view class="stat-item">
+          <text class="stat-label">最快</text>
+          <text class="stat-value">{{maxSpeed > 0 ? maxSpeed : '--'}}</text>
+        </view>
+        <view class="stat-divider"></view>
+        <view class="stat-item">
+          <text class="stat-label">平均</text>
+          <text class="stat-value">{{avgSpeed > 0 ? avgSpeed : '--'}}</text>
+        </view>
+        <view class="stat-divider"></view>
+        <view class="stat-item">
+          <text class="stat-label">本次击球</text>
+          <text class="stat-value">第 {{hitCount}} 拍</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- v1.2 动作反馈 -->
+    <view wx:if="{{motionFeedback.length > 0}}" class="card motion-feedback-card">
+      <view class="feedback-cols">
+        <view wx:for="{{motionFeedback}}" wx:key="label" class="feedback-col">
+          <text class="feedback-label">{{item.label}}</text>
+          <text class="feedback-value feedback-{{item.cls}}">{{item.value}}</text>
+        </view>
+      </view>
+    </view>
+
+    <!-- 语音播报控制 -->
+    <view class="card voice-card">
+      <view class="voice-row">
+        <text>🔊 语音播报</text>
+        <switch checked="{{voiceEnabled}}" bindchange="toggleVoice" color="#1a73e8" />
+      </view>
+    </view>
+
+    <!-- 操作按钮 -->
+    <view class="action-area">
+      <button wx:if="{{!practicing}}" class="btn-primary" bindtap="startPractice">
+        开始练习
+      </button>
+      <button wx:else class="btn-danger" bindtap="endPractice">
+        结束练习
+      </button>
+    </view>
+  </view>
+</view>

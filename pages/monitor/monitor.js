@@ -17,6 +17,12 @@ for (let i = 0; i < AUDIO_POOL_SIZE; i++) {
   audioPool.push(ctx)
 }
 
+const COACH_AUDIO_FILES = {
+  frameUp: 'coach_frame_up.wav',
+  relaxGrip: 'coach_relax_grip.wav',
+  upwardForce: 'coach_upward_force.wav'
+}
+
 Page({
   data: {
     connected: false,
@@ -28,10 +34,14 @@ Page({
     maxSpeed: 0,
     avgSpeed: 0,
     hitCount: 0,
-    voiceEnabled: true,
+    speedVoiceEnabled: true,
+    coachVoiceEnabled: true,
     speedAnimating: false,
     saturatedWarning: false,
     motionFeedback: [],
+    coachSuggestionText: '',
+    coachSuggestionReason: '',
+    coachSuggestionCls: 'neutral',
 
   },
 
@@ -43,6 +53,7 @@ Page({
     this.practiceStartTime = 0
     this.rawDataBuffer = []
     this.frameCount = 0
+    this.coachHistory = []
     this._handleBLEData = this._handleBLEData.bind(this)
   },
 
@@ -53,7 +64,8 @@ Page({
       connected: app.globalData.bleConnected,
       deviceName: app.globalData.deviceName || '',
       unit: settings.unit,
-      voiceEnabled: settings.voiceEnabled
+      speedVoiceEnabled: settings.speedVoiceEnabled !== false,
+      coachVoiceEnabled: settings.coachVoiceEnabled !== false
     })
 
     // 监听连接状态变化
@@ -114,10 +126,19 @@ Page({
     })
   },
 
-  toggleVoice(e) {
+  toggleSpeedVoice(e) {
     const enabled = e.detail.value
-    this.setData({ voiceEnabled: enabled })
-    app.globalData.settings.voiceEnabled = enabled
+    this.setData({ speedVoiceEnabled: enabled })
+    app.globalData.settings.speedVoiceEnabled = enabled
+    app.globalData.settings.voiceEnabled = app.globalData.settings.speedVoiceEnabled || app.globalData.settings.coachVoiceEnabled
+    app.saveSettings()
+  },
+
+  toggleCoachVoice(e) {
+    const enabled = e.detail.value
+    this.setData({ coachVoiceEnabled: enabled })
+    app.globalData.settings.coachVoiceEnabled = enabled
+    app.globalData.settings.voiceEnabled = app.globalData.settings.speedVoiceEnabled || app.globalData.settings.coachVoiceEnabled
     app.saveSettings()
   },
 
@@ -131,6 +152,7 @@ Page({
     this.currentSession = storage.createSession()
     this.frameCount = 0
     this.rawDataBuffer = []
+    this.coachHistory = []
 
     // 创建击球检测器
     const settings = app.globalData.settings
@@ -158,7 +180,11 @@ Page({
       maxSpeed: 0,
       avgSpeed: 0,
       hitCount: 0,
-      saturatedWarning: false
+      saturatedWarning: false,
+      motionFeedback: [],
+      coachSuggestionText: '',
+      coachSuggestionReason: '',
+      coachSuggestionCls: 'neutral'
     })
 
     console.log('[Monitor] 练习已开始, hitDetector:', !!this.hitDetector, ', bleManager.connected:', this.bleManager.connected)
@@ -247,6 +273,7 @@ Page({
     const unit = this.data.unit
     const speed = unit === 'kmh' ? hitData.speed_kmh : hitData.speed_mph
     const hitCount = this.data.hitCount + 1
+    const coachSuggestion = this._generateCoachSuggestion(hitData)
 
     // 更新会话数据
     if (this.currentSession) {
@@ -262,9 +289,8 @@ Page({
         // v1.1 新增
         axialRotationRatio: hitData.axialRotationRatio,
         peakAxialRotation: hitData.peakAxialRotation,
-        // v1.2 掉拍头
-        dropScore: hitData.dropScore,
-        dropAngleDeg: hitData.dropAngleDeg,
+        coachSuggestion: coachSuggestion.text,
+        coachReason: coachSuggestion.reason,
         waveform: hitData.waveform
       })
     }
@@ -284,35 +310,26 @@ Page({
       speedAnimating: true,
       saturatedWarning: hitData.saturated,
       // v1.2 动作反馈
-      motionFeedback: this._generateMotionFeedback(hitData)
+      motionFeedback: this._generateMotionFeedback(hitData),
+      coachSuggestionText: coachSuggestion.text,
+      coachSuggestionReason: coachSuggestion.reason,
+      coachSuggestionCls: coachSuggestion.cls
     })
+
+    this._recordCoachHistory(hitData, coachSuggestion)
 
     setTimeout(() => {
       this.setData({ speedAnimating: false })
     }, 200)
 
-    // 语音播报
-    if (this.data.voiceEnabled) {
-      this._speakSpeed(speed, unit)
-    }
+    this._speakHitFeedback(speed, unit, coachSuggestion)
   },
 
   /**
    * v1.2 生成动作反馈文字
    */
   _generateMotionFeedback(hitData) {
-    const config = require('../../utils/config')
     const parts = []
-
-    // 掉拍头评价
-    const ds = hitData.dropScore || 0
-    if (ds >= config.DROP_SCORE_GOOD) {
-      parts.push({ label: '掉拍头', value: ds + '%', cls: 'good' })
-    } else if (ds >= config.DROP_SCORE_FAIR) {
-      parts.push({ label: '掉拍头', value: ds + '%', cls: 'fair' })
-    } else {
-      parts.push({ label: '掉拍头', value: ds + '%', cls: 'weak' })
-    }
 
     // 内旋评价
     const ar = hitData.axialRotationRatio || 0
@@ -325,6 +342,81 @@ Page({
     }
 
     return parts
+  },
+
+  _generateCoachSuggestion(hitData) {
+    const ratio = hitData.axialRotationRatio || 0
+    const omega = hitData.omega_total || 0
+    const speed = hitData.speed_kmh || 0
+
+    if (hitData.saturated) {
+      return {
+        code: 'relaxGrip',
+        text: '松握拍',
+        reason: '传感器接近饱和，先把手臂放松',
+        cls: 'relax'
+      }
+    }
+
+    if (this._isRecentAxialUnstable()) {
+      return {
+        code: 'relaxGrip',
+        text: '松握拍',
+        reason: '最近3拍内旋波动较大，先稳定释放',
+        cls: 'relax'
+      }
+    }
+
+    if (omega < config.COACH_MIN_OMEGA_TOTAL || speed < config.COACH_MIN_SPEED_KMH) {
+      return {
+        code: 'upwardForce',
+        text: '向上发力',
+        reason: `挥拍强度偏低，速度 ${Math.round(speed)} km/h`,
+        cls: 'upward'
+      }
+    }
+
+    if (ratio < config.COACH_MIN_AXIAL_RATIO) {
+      return {
+        code: 'frameUp',
+        text: '拍框先上',
+        reason: `内旋参与 ${Math.round(ratio)}%，避免拍面开早`,
+        cls: 'frame'
+      }
+    }
+
+    return {
+      code: 'frameUp',
+      text: '拍框先上',
+      reason: `内旋参与 ${Math.round(ratio)}%，继续保持拍框领先`,
+      cls: 'frame'
+    }
+  },
+
+  _isRecentAxialUnstable() {
+    const historySize = config.COACH_HISTORY_SIZE || 3
+    if (!this.coachHistory || this.coachHistory.length < historySize) return false
+
+    const recent = this.coachHistory.slice(-historySize)
+    const ratios = recent.map(h => h.axialRotationRatio || 0)
+    const range = Math.max(...ratios) - Math.min(...ratios)
+    return range >= config.COACH_UNSTABLE_RATIO_RANGE
+  },
+
+  _recordCoachHistory(hitData, coachSuggestion) {
+    if (!this.coachHistory) this.coachHistory = []
+    this.coachHistory.push({
+      axialRotationRatio: hitData.axialRotationRatio || 0,
+      omega_total: hitData.omega_total || 0,
+      speed_kmh: hitData.speed_kmh || 0,
+      saturated: !!hitData.saturated,
+      suggestion: coachSuggestion.text
+    })
+
+    const keep = (config.COACH_HISTORY_SIZE || 3) + 2
+    if (this.coachHistory.length > keep) {
+      this.coachHistory = this.coachHistory.slice(-keep)
+    }
   },
 
 
@@ -364,8 +456,11 @@ Page({
   /**
    * 按顺序播放音频文件列表（双缓冲减少间隔）
    */
-  _playAudioSequence(keys, index) {
-    if (index >= keys.length) return
+  _playAudioSequence(keys, index, onDone) {
+    if (index >= keys.length) {
+      if (onDone) onDone()
+      return
+    }
 
     const ctxIndex = index % AUDIO_POOL_SIZE
     const ctx = audioPool[ctxIndex]
@@ -385,17 +480,91 @@ Page({
     ctx.onEnded(() => {
       ctx.offEnded()
       ctx.offError()
-      this._playAudioSequence(keys, index + 1)
+      this._playAudioSequence(keys, index + 1, onDone)
     })
 
     ctx.onError((err) => {
       ctx.offEnded()
       ctx.offError()
       console.warn(`[Voice] 播放 ${keys[index]}.mp3 失败:`, err)
-      this._playAudioSequence(keys, index + 1)
+      this._playAudioSequence(keys, index + 1, onDone)
     })
 
     ctx.play()
+  },
+
+  _playAudioFile(file, onDone) {
+    const ctx = audioPool[0]
+    ctx.offEnded()
+    ctx.offError()
+    ctx.src = `${AUDIO_BASE}${file}`
+
+    ctx.onEnded(() => {
+      ctx.offEnded()
+      ctx.offError()
+      if (onDone) onDone()
+    })
+
+    ctx.onError((err) => {
+      ctx.offEnded()
+      ctx.offError()
+      console.warn(`[Voice] 播放 ${file} 失败:`, err)
+      if (onDone) onDone()
+    })
+
+    ctx.play()
+  },
+
+  _playVoiceQueue(items) {
+    audioPool.forEach(ctx => {
+      ctx.stop()
+      ctx.offEnded()
+      ctx.offError()
+    })
+
+    if (!items || items.length === 0) return
+
+    const queue = items.slice()
+    const playNext = () => {
+      const item = queue.shift()
+      if (!item) return
+
+      const done = () => {
+        setTimeout(playNext, 120)
+      }
+
+      if (item.type === 'sequence') {
+        this._playAudioSequence(item.keys, 0, done)
+      } else if (item.type === 'file') {
+        this._playAudioFile(item.file, done)
+      } else {
+        done()
+      }
+    }
+
+    playNext()
+  },
+
+  _speakHitFeedback(speed, unit, coachSuggestion) {
+    const items = []
+
+    if (this.data.speedVoiceEnabled) {
+      const roundedSpeed = Math.round(speed)
+      const keys = this._numberToAudioKeys(roundedSpeed)
+      keys.push(unit === 'kmh' ? 'kmh' : 'mph')
+      items.push({ type: 'sequence', keys })
+      console.log(`[Voice] 速度播报 ${roundedSpeed} → [${keys.join(', ')}]`)
+    }
+
+    if (this.data.coachVoiceEnabled && coachSuggestion && coachSuggestion.code) {
+      const file = COACH_AUDIO_FILES[coachSuggestion.code]
+      if (file) {
+        items.push({ type: 'file', file })
+        console.log(`[CoachVoice] 教练口令: ${coachSuggestion.text}`)
+      }
+    }
+
+    this._playVoiceQueue(items)
   },
 
   _speakSpeed(speed, unit) {
@@ -405,16 +574,23 @@ Page({
       keys.push(unit === 'kmh' ? 'kmh' : 'mph')
       console.log(`[Voice] 播报 ${roundedSpeed} → [${keys.join(', ')}]`)
 
-      // 停止所有正在播放的上下文
-      audioPool.forEach(ctx => {
-        ctx.stop()
-        ctx.offEnded()
-        ctx.offError()
-      })
-
-      this._playAudioSequence(keys, 0)
+      this._playVoiceQueue([{ type: 'sequence', keys }])
     } catch (e) {
       console.log('语音播报异常:', e)
+    }
+  },
+
+  _speakCoachSuggestion(suggestion) {
+    if (!suggestion || !suggestion.code) return
+
+    try {
+      const file = COACH_AUDIO_FILES[suggestion.code]
+      if (!file) return
+
+      console.log(`[CoachVoice] 播报: ${suggestion.text}`)
+      this._playVoiceQueue([{ type: 'file', file }])
+    } catch (e) {
+      console.log('教练语音播报异常:', e)
     }
   },
 

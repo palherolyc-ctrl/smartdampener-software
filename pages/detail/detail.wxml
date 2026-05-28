@@ -34,8 +34,8 @@
           <text class="col-index">#</text>
           <text class="col-time">时间</text>
           <text class="col-speed">速度</text>
-          <text class="col-drop">掉拍</text>
           <text class="col-axial">内旋</text>
+          <text class="col-coach">建议</text>
         </view>
         <block
           wx:for="{{session.hits}}"
@@ -49,18 +49,14 @@
             <text class="col-index">{{item.index}}</text>
             <text class="col-time">{{item.timeStr}}</text>
             <text class="col-speed">{{item.speed_kmh}}</text>
-            <text class="col-drop">{{item.dropLabel}}</text>
             <text class="col-axial">{{item.axialLabel}}</text>
+            <text class="col-coach">{{item.coachSuggestion || '--'}}</text>
           </view>
           <!-- v1.1 展开详情 -->
           <view wx:if="{{expandedIndex === index}}" class="hit-expand">
             <view class="expand-row">
               <text class="expand-label">速度</text>
               <text class="expand-value">{{item.speed_kmh}} km/h / {{item.speed_mph}} mph</text>
-            </view>
-            <view wx:if="{{item.dropScore > 0}}" class="expand-row">
-              <text class="expand-label">掉拍头得分</text>
-              <text class="expand-value">{{item.dropScore}}% (偏转 {{item.dropAngleDeg}}°)</text>
             </view>
             <view wx:if="{{item.peakAxialRotation > 0}}" class="expand-row">
               <text class="expand-label">峰值旋转速度</text>

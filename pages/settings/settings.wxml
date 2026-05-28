@@ -53,7 +53,7 @@
     <view class="setting-row">
       <view>
         <text class="setting-label">语音播报</text>
-        <text class="setting-sub">检测到击球后自动播报速度</text>
+        <text class="setting-sub">总开关；检测页可分别控制速度和教练口令</text>
       </view>
       <switch checked="{{voiceEnabled}}" bindchange="toggleVoice" color="#1a73e8" />
     </view>

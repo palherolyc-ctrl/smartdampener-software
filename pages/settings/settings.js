@@ -15,7 +15,7 @@ Page({
       unit: settings.unit,
       radius: settings.radius,
       radiusSlider: Math.round(settings.radius * 100),
-      voiceEnabled: settings.voiceEnabled,
+      voiceEnabled: settings.speedVoiceEnabled !== false || settings.coachVoiceEnabled !== false,
       rawDataEnabled: settings.rawDataEnabled
     })
   },
@@ -52,6 +52,8 @@ Page({
     const enabled = e.detail.value
     this.setData({ voiceEnabled: enabled })
     app.globalData.settings.voiceEnabled = enabled
+    app.globalData.settings.speedVoiceEnabled = enabled
+    app.globalData.settings.coachVoiceEnabled = enabled
     app.saveSettings()
   },
 

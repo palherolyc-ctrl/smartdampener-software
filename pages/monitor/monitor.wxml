@@ -63,11 +63,22 @@
       </view>
     </view>
 
+    <!-- AI教练下一拍建议 -->
+    <view wx:if="{{coachSuggestionText}}" class="card coach-card coach-{{coachSuggestionCls}}">
+      <text class="coach-label">下一拍建议</text>
+      <text class="coach-main">{{coachSuggestionText}}</text>
+      <text class="coach-reason">{{coachSuggestionReason}}</text>
+    </view>
+
     <!-- 语音播报控制 -->
     <view class="card voice-card">
       <view class="voice-row">
-        <text>🔊 语音播报</text>
-        <switch checked="{{voiceEnabled}}" bindchange="toggleVoice" color="#1a73e8" />
+        <text>🔊 播报速度</text>
+        <switch checked="{{speedVoiceEnabled}}" bindchange="toggleSpeedVoice" color="#1a73e8" />
+      </view>
+      <view class="voice-row">
+        <text>🎾 教练口令</text>
+        <switch checked="{{coachVoiceEnabled}}" bindchange="toggleCoachVoice" color="#1a73e8" />
       </view>
     </view>
 

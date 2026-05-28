@@ -126,12 +126,12 @@ function getRawData(sessionId) {
  * 导出会话为 CSV 字符串
  */
 function exportSessionCSV(session) {
-  let csv = 'Index,Timestamp,Speed_kmh,Speed_mph,Omega_Y,Omega_Z,Omega_Total,Saturated,AxialRotationRatio,PeakAxialRotation,DropScore,DropAngleDeg\n'
+  let csv = 'Index,Timestamp,Speed_kmh,Speed_mph,Omega_Y,Omega_Z,Omega_Total,Saturated,AxialRotationRatio,PeakAxialRotation,CoachSuggestion,CoachReason\n'
   session.hits.forEach(hit => {
     csv += `${hit.index},${hit.timestamp},${hit.speed_kmh},${hit.speed_mph},${hit.omega_y},${hit.omega_z},${hit.omega_total}`
     csv += `,${hit.saturated || false}`
     csv += `,${hit.axialRotationRatio || 0},${hit.peakAxialRotation || 0}`
-    csv += `,${hit.dropScore || 0},${hit.dropAngleDeg != null ? hit.dropAngleDeg : 90}\n`
+    csv += `,${hit.coachSuggestion || ''},${hit.coachReason || ''}\n`
   })
   return csv
 }

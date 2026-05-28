@@ -14,7 +14,9 @@ App({
     settings: {
       unit: 'kmh',         // 'kmh' 或 'mph'
       radius: 0.30,        // 等效旋转半径 (m)
-      voiceEnabled: true,   // 语音播报
+      voiceEnabled: true,   // 兼容旧版语音总开关
+      speedVoiceEnabled: true,  // 速度播报
+      coachVoiceEnabled: true,  // 教练口令播报
       rawDataEnabled: false  // 原始数据记录
     }
   },
@@ -28,6 +30,12 @@ App({
       const settings = wx.getStorageSync('settings')
       if (settings) {
         this.globalData.settings = Object.assign(this.globalData.settings, settings)
+        if (settings.speedVoiceEnabled == null) {
+          this.globalData.settings.speedVoiceEnabled = settings.voiceEnabled !== false
+        }
+        if (settings.coachVoiceEnabled == null) {
+          this.globalData.settings.coachVoiceEnabled = settings.voiceEnabled !== false
+        }
       }
     } catch (e) {
       console.error('加载设置失败:', e)

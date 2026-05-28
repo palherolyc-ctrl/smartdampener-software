@@ -25,12 +25,9 @@ Page({
         // v1.1 兼容旧数据
         axialRotationRatio: hit.axialRotationRatio || 0,
         peakAxialRotation: hit.peakAxialRotation || 0,
-        // v1.2 掉拍头
-        dropScore: hit.dropScore || 0,
-        dropAngleDeg: hit.dropAngleDeg != null ? hit.dropAngleDeg : 90,
         // v1.1 评价文字
         axialLabel: hit.axialRotationRatio != null ? `${hit.axialRotationRatio || 0}%` : '--',
-        dropLabel: hit.dropScore != null ? `${hit.dropScore || 0}%` : '--',
+        coachSuggestion: hit.coachSuggestion || '',
         detailFeedback: this._getDetailFeedback(hit)
       }
     })
@@ -57,16 +54,6 @@ Page({
   _getDetailFeedback(hit) {
     const lines = []
 
-    // v1.2 掉拍头评价
-    const ds = hit.dropScore || 0
-    if (ds >= config.DROP_SCORE_GOOD) {
-      lines.push('✅ 掉拍头充分，拍头下垂到位')
-    } else if (ds >= config.DROP_SCORE_FAIR) {
-      lines.push('💡 掉拍头一般，可以再放松一些')
-    } else if (ds > 0) {
-      lines.push('⚠️ 掉拍头不足，发力前请先放松拍头下垂')
-    }
-
     // 长轴旋转评价
     const ratio = hit.axialRotationRatio || 0
     if (ratio < config.AXIAL_ROTATION_WEAK) {
@@ -77,6 +64,10 @@ Page({
       lines.push('✅ 旋转发力良好')
     } else {
       lines.push('✅ 旋转发力占比很高')
+    }
+
+    if (hit.coachSuggestion) {
+      lines.push(`下一拍建议：${hit.coachSuggestion}`)
     }
 
     return lines.join('\n')

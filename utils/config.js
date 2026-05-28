@@ -64,6 +64,13 @@ module.exports = {
   AXIAL_ROTATION_FAIR: 25,      // %, 低于此值为"一般"
   AXIAL_ROTATION_GOOD: 45,      // %, 低于此值为"良好"，高于为"强"
 
+  // AI教练 demo：每拍三句轻量反馈
+  COACH_MIN_AXIAL_RATIO: 25,     // %, 低于此值提示"拍框先上"
+  COACH_MIN_OMEGA_TOTAL: 18,     // rad/s, 低于此值提示"向上发力"
+  COACH_MIN_SPEED_KMH: 70,       // km/h, 低于此值提示"向上发力"
+  COACH_UNSTABLE_RATIO_RANGE: 20, // 最近3拍内旋占比极差，超过则提示"松握拍"
+  COACH_HISTORY_SIZE: 3,
+
   // v1.2 掉拍头检测（x轴重力投影比）
   DROP_STATIC_WINDOW: 200,      // ms, 挥拍前静态窗口长度
   DROP_SCORE_GOOD: 65,          // %, ≥此值表示充分掉拍头

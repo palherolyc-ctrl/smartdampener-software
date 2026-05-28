@@ -96,14 +96,14 @@
   font-weight: 500;
 }
 
-.col-drop {
+.col-axial {
   flex: 0 0 80rpx;
   text-align: right;
   font-size: 26rpx;
 }
 
-.col-axial {
-  flex: 0 0 80rpx;
+.col-coach {
+  flex: 0 0 120rpx;
   text-align: right;
   font-size: 26rpx;
 }

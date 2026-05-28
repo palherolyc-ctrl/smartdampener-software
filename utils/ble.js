@@ -11,6 +11,8 @@ class BLEManager {
     this.connecting = false
     this.residualBuffer = new ArrayBuffer(0)
     this.reconnectAttempts = 0
+    this.mtu = null
+    this.platform = ''
 
     this._onDataCallback = null
     this._stateChangeListeners = []
@@ -128,19 +130,28 @@ class BLEManager {
     if (this.connecting) return
     this.connecting = true
     this.deviceId = deviceId
+    this.serviceId = null
+    this.characteristicId = null
+    this.writeCharacteristicId = null
+    this.connected = false
+    this.mtu = null
+    this.residualBuffer = new ArrayBuffer(0)
     this._notifyStateChange('connecting')
 
     try {
       await this.stopScan()
       await this._createConnection(deviceId)
+      await this._prepareLink(deviceId)
+
+      // 发现服务并订阅
+      await this._discoverAndSubscribe(deviceId)
+
       this.connected = true
       this.connecting = false
       this.reconnectAttempts = 0
       this._notifyStateChange('connected')
-
-      // 发现服务并订阅
-      await this._discoverAndSubscribe(deviceId)
     } catch (err) {
+      this.connected = false
       this.connecting = false
       this._notifyStateChange('connect_fail', err)
       throw err
@@ -158,126 +169,185 @@ class BLEManager {
     })
   }
 
+  async _prepareLink(deviceId) {
+    const platform = this._getPlatform()
+    if (platform !== 'android') {
+      return
+    }
+
+    await this._setConnectionPriority(deviceId)
+    await this._setPreferredMTU(deviceId)
+  }
+
+  _getPlatform() {
+    try {
+      const info = wx.getSystemInfoSync ? wx.getSystemInfoSync() : {}
+      const platform = (info.platform || '').toLowerCase()
+      this.platform = platform
+      return platform
+    } catch (e) {
+      console.warn('[BLE] getSystemInfoSync failed:', e)
+      return ''
+    }
+  }
+
+  _setConnectionPriority(deviceId) {
+    if (typeof wx.setBLEConnectionPriority !== 'function') {
+      return Promise.resolve()
+    }
+
+    return new Promise((resolve) => {
+      wx.setBLEConnectionPriority({
+        deviceId,
+        priority: 'high',
+        success: () => {
+          console.log('[BLE] Android connection priority set to high')
+          resolve()
+        },
+        fail: (err) => {
+          console.warn('[BLE] Android connection priority failed:', err)
+          resolve()
+        }
+      })
+    })
+  }
+
+  _setPreferredMTU(deviceId) {
+    if (typeof wx.setBLEMTU !== 'function') {
+      return Promise.resolve()
+    }
+
+    const mtu = config.ANDROID_PREFERRED_MTU || 247
+    return new Promise((resolve) => {
+      wx.setBLEMTU({
+        deviceId,
+        mtu,
+        success: (res) => {
+          this.mtu = res && res.mtu ? res.mtu : mtu
+          console.log('[BLE] Android MTU requested:', mtu, 'result:', this.mtu)
+          resolve()
+        },
+        fail: (err) => {
+          this.mtu = null
+          console.warn('[BLE] Android MTU request failed, keep default:', err)
+          resolve()
+        }
+      })
+    })
+  }
+
   async _discoverAndSubscribe(deviceId) {
-    // 获取服务列表
     const services = await this._getServices(deviceId)
-    console.log('[BLE] 发现服务数量:', services.length)
+    console.log('[BLE] Services found:', services.length)
     services.forEach(s => console.log('[BLE]   Service UUID:', s.uuid))
 
     let targetService = null
     let targetCharacteristic = null
 
-    // 策略 1：优先使用经验证的实际设备 UUID
+    const inspectService = async (service) => {
+      const chars = await this._getCharacteristics(deviceId, service.uuid)
+      chars.forEach(c => console.log('[BLE]   Char:', c.uuid, JSON.stringify(c.properties)))
+      this._rememberWriteCharacteristic(chars)
+      return chars
+    }
+
     const actualServiceUUID = config.ACTUAL_SERVICE_UUID.toUpperCase()
     const actualNotifyUUID = config.ACTUAL_NOTIFY_UUID.toUpperCase()
 
     for (const service of services) {
-      if (service.uuid.toUpperCase() === actualServiceUUID) {
-        console.log('[BLE] 匹配到实际设备 Service:', service.uuid)
-        const chars = await this._getCharacteristics(deviceId, service.uuid)
-        chars.forEach(c => console.log('[BLE]   Char:', c.uuid, JSON.stringify(c.properties)))
-        for (const char of chars) {
-          if (char.uuid.toUpperCase() === actualNotifyUUID) {
-            targetService = service.uuid
-            targetCharacteristic = char.uuid
-            console.log('[BLE] 匹配到实际设备 Notify Char:', char.uuid)
-            break
-          }
-        }
-        // 如果 UUID 完全匹配但未找到对应 Char，尝试 service 下任意 notify
-        if (!targetCharacteristic) {
-          for (const char of chars) {
-            if (char.properties.notify) {
-              targetService = service.uuid
-              targetCharacteristic = char.uuid
-              console.log('[BLE] 在实际 Service 中找到 notify:', char.uuid)
-              break
-            }
-          }
-        }
-        if (targetCharacteristic) break
+      if (service.uuid.toUpperCase() !== actualServiceUUID) continue
+      const chars = await inspectService(service)
+      const exact = chars.find(c => c.uuid.toUpperCase() === actualNotifyUUID)
+      const fallback = chars.find(c => c.properties && c.properties.notify)
+      const char = exact || fallback
+      if (char) {
+        targetService = service.uuid
+        targetCharacteristic = char.uuid
+        break
       }
     }
 
-    // 策略 2：尝试 PB-03 默认 UUID (FFF0/FFF1)
     if (!targetCharacteristic) {
       for (const service of services) {
         const uuid = service.uuid.toUpperCase()
-        if (uuid.includes(config.DEFAULT_SERVICE_UUID)) {
-          console.log('[BLE] 匹配到默认 Service:', service.uuid)
-          const chars = await this._getCharacteristics(deviceId, service.uuid)
-          chars.forEach(c => console.log('[BLE]   Char:', c.uuid, JSON.stringify(c.properties)))
-          for (const char of chars) {
-            if (char.properties.notify && char.uuid.toUpperCase().includes(config.DEFAULT_NOTIFY_UUID)) {
-              targetService = service.uuid
-              targetCharacteristic = char.uuid
-              break
-            }
-          }
-          if (targetCharacteristic) break
+        if (!uuid.includes(config.DEFAULT_SERVICE_UUID)) continue
+        const chars = await inspectService(service)
+        const exact = chars.find(c => {
+          const charUuid = c.uuid.toUpperCase()
+          return c.properties && c.properties.notify && charUuid.includes(config.DEFAULT_NOTIFY_UUID)
+        })
+        const fallback = chars.find(c => c.properties && c.properties.notify)
+        const char = exact || fallback
+        if (char) {
+          targetService = service.uuid
+          targetCharacteristic = char.uuid
+          break
         }
       }
     }
 
-    // 策略 3：全量扫描找任意 notify
     if (!targetCharacteristic) {
-      console.log('[BLE] 前两策略未匹配，回退全量扫描...')
       for (const service of services) {
-        const chars = await this._getCharacteristics(deviceId, service.uuid)
-        console.log('[BLE] Service:', service.uuid, '特征值数量:', chars.length)
-        chars.forEach(c => console.log('[BLE]   Char:', c.uuid, JSON.stringify(c.properties)))
-        for (const char of chars) {
-          if (char.properties.notify) {
-            targetService = service.uuid
-            targetCharacteristic = char.uuid
-            console.log('[BLE] 找到 notify 特征值:', char.uuid)
-            break
-          }
+        const chars = await inspectService(service)
+        const char = chars.find(c => c.properties && c.properties.notify)
+        if (char) {
+          targetService = service.uuid
+          targetCharacteristic = char.uuid
+          break
         }
-        if (targetCharacteristic) break
       }
     }
 
     if (!targetService || !targetCharacteristic) {
-      console.error('[BLE] 未找到任何具有 notify 属性的特征值')
-      throw new Error('未找到数据通知特征值')
+      throw new Error('No notify characteristic found')
     }
-
-    console.log('[BLE] ✅ 目标 Service:', targetService)
-    console.log('[BLE] ✅ 目标 Notify Characteristic:', targetCharacteristic)
 
     this.serviceId = targetService
     this.characteristicId = targetCharacteristic
+    this._registerDataListener()
 
-    // 订阅通知——设备会自动开始推送数据
     await this._enableNotify(deviceId, targetService, targetCharacteristic)
-    console.log('[BLE] Notify 订阅成功，等待设备推送数据...')
+    console.log('[BLE] Notify enabled:', targetService, targetCharacteristic)
+  }
 
-    // 移除旧的数据监听器，防止重连时重复注册
+  _rememberWriteCharacteristic(chars) {
+    if (this.writeCharacteristicId) return
+    const char = chars.find(c => {
+      const props = c.properties || {}
+      return props.write || props.writeNoResponse
+    })
+    if (char) {
+      this.writeCharacteristicId = char.uuid
+      console.log('[BLE] Write characteristic:', char.uuid)
+    }
+  }
+
+  _registerDataListener() {
     if (this._bleDataListener) {
       wx.offBLECharacteristicValueChange(this._bleDataListener)
-      console.log('[BLE] 已移除旧的数据监听器')
+      console.log('[BLE] Old data listener removed')
     }
 
-    // 监听数据
     this._dataLogCount = 0
     this._bleDataListener = (res) => {
       this._dataLogCount++
-      // 前 5 条数据打印详细日志
       if (this._dataLogCount <= 5) {
         const bytes = new Uint8Array(res.value)
         const hex = Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join(' ')
-        console.log(`[BLE] 收到数据 #${this._dataLogCount}, charId=${res.characteristicId.substring(0,8)}..., ${res.value.byteLength}字节: ${hex}`)
+        const charId = res.characteristicId || ''
+        console.log(`[BLE] RX #${this._dataLogCount}, charId=${charId.substring(0, 8)}..., ${res.value.byteLength} bytes: ${hex}`)
       } else if (this._dataLogCount === 6) {
-        console.log('[BLE] 后续数据接收正常，不再逐条打印')
+        console.log('[BLE] RX normal, suppressing per-packet logs')
       } else if (this._dataLogCount % 200 === 0) {
-        console.log(`[BLE] 数据接收中... 已收到 ${this._dataLogCount} 条通知`)
+        console.log(`[BLE] RX packets: ${this._dataLogCount}`)
       }
 
-      if (res.characteristicId === this.characteristicId) {
+      const currentCharId = (this.characteristicId || '').toUpperCase()
+      const incomingCharId = (res.characteristicId || '').toUpperCase()
+      if (incomingCharId === currentCharId) {
         this._handleData(res.value)
       } else {
-        console.warn('[BLE] 收到非目标特征值数据:', res.characteristicId)
+        console.warn('[BLE] Ignored non-target characteristic:', res.characteristicId)
       }
     }
     wx.onBLECharacteristicValueChange(this._bleDataListener)

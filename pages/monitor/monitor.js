@@ -32,6 +32,7 @@ Page({
     speedAnimating: false,
     saturatedWarning: false,
     motionFeedback: [],
+    reconnecting: false,
 
   },
 
@@ -40,6 +41,7 @@ Page({
     this.hitDetector = null
     this.currentSession = null
     this.practiceTimer = null
+    this.reconnectTimer = null
     this.practiceStartTime = 0
     this.rawDataBuffer = []
     this.frameCount = 0
@@ -57,16 +59,23 @@ Page({
     })
 
     // 监听连接状态变化
+    if (this._unsubscribeState) this._unsubscribeState()
     this._unsubscribeState = this.bleManager.onStateChange((state) => {
       if (state === 'disconnected') {
         this.setData({ connected: false })
+        app.globalData.bleConnected = false
         if (this.data.practicing) {
-          this._endPractice()
-          wx.showToast({ title: '设备断开，练习已结束', icon: 'none' })
+          this._handleTrainingDisconnect()
+          return
         }
       } else if (state === 'connected') {
+        this._clearReconnectTimer()
+        this.bleManager.onData(this._handleBLEData)
+        app.globalData.bleConnected = true
+        app.globalData.deviceId = this.bleManager.deviceId
         this.setData({
           connected: true,
+          reconnecting: false,
           deviceName: app.globalData.deviceName
         })
       }
@@ -80,6 +89,7 @@ Page({
   },
 
   onUnload() {
+    this._clearReconnectTimer()
     if (this._unsubscribeState) this._unsubscribeState()
     if (!this.data.practicing) {
       this.bleManager.onData(null)
@@ -158,8 +168,10 @@ Page({
       maxSpeed: 0,
       avgSpeed: 0,
       hitCount: 0,
-      saturatedWarning: false
+      saturatedWarning: false,
+      reconnecting: false
     })
+
 
     console.log('[Monitor] 练习已开始, hitDetector:', !!this.hitDetector, ', bleManager.connected:', this.bleManager.connected)
     wx.showToast({ title: '练习开始', icon: 'success' })
@@ -177,7 +189,29 @@ Page({
     })
   },
 
+  _handleTrainingDisconnect() {
+    this.setData({ connected: false, reconnecting: true })
+    if (this.reconnectTimer) return
+
+    wx.showToast({ title: '设备断开，正在重连', icon: 'none' })
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null
+      if (this.data.practicing && !this.data.connected) {
+        this._endPractice()
+        wx.showToast({ title: '重连超时，练习已结束', icon: 'none' })
+      }
+    }, config.TRAINING_RECONNECT_GRACE_MS || 10000)
+  },
+
+  _clearReconnectTimer() {
+    if (this.reconnectTimer) {
+      clearTimeout(this.reconnectTimer)
+      this.reconnectTimer = null
+    }
+  },
+
   _endPractice() {
+    this._clearReconnectTimer()
     // 停止计时
     if (this.practiceTimer) {
       clearInterval(this.practiceTimer)

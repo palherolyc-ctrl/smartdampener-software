@@ -54,6 +54,10 @@ module.exports = {
   // 断线重连
   RECONNECT_MAX_ATTEMPTS: 3,
   RECONNECT_INTERVAL: 2000,
+  TRAINING_RECONNECT_GRACE_MS: 10000,
+
+  // Android BLE link tuning
+  ANDROID_PREFERRED_MTU: 247,
 
   // v1.1 波形缓冲
   PRE_BUFFER_DURATION: 500,     // ms, 挥拍波形预缓冲窗口

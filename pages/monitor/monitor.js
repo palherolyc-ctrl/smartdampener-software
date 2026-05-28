@@ -20,8 +20,13 @@ for (let i = 0; i < AUDIO_POOL_SIZE; i++) {
 const COACH_AUDIO_FILES = {
   frameUp: 'coach_frame_up.wav',
   relaxGrip: 'coach_relax_grip.wav',
-  upwardForce: 'coach_upward_force.wav'
+  upwardForce: 'coach_upward_force.wav',
+  improvedKeep: 'coach_improved_keep.wav',
+  findBall: 'coach_find_ball.wav'
 }
+
+const DIAGNOSIS_HIT_TARGET = 5
+const FOCUSED_HIT_TARGET = 10
 
 Page({
   data: {
@@ -42,6 +47,13 @@ Page({
     coachSuggestionText: '',
     coachSuggestionReason: '',
     coachSuggestionCls: 'neutral',
+    aiMode: 'idle',
+    diagnosisTarget: DIAGNOSIS_HIT_TARGET,
+    diagnosisCount: 0,
+    diagnosisReport: null,
+    focusedTarget: FOCUSED_HIT_TARGET,
+    focusedCount: 0,
+    focusedFeedback: null,
 
   },
 
@@ -54,6 +66,10 @@ Page({
     this.rawDataBuffer = []
     this.frameCount = 0
     this.coachHistory = []
+    this.practiceMode = 'normal'
+    this.diagnosisHits = []
+    this.focusedHits = []
+    this.focusedBaselineRatio = 0
     this._handleBLEData = this._handleBLEData.bind(this)
   },
 
@@ -143,10 +159,65 @@ Page({
   },
 
   startPractice() {
+    this._startPracticeSession('normal')
+  },
+
+  startAIDiagnosis() {
+    this.diagnosisHits = []
+    this.setData({
+      aiMode: 'diagnosis',
+      diagnosisCount: 0,
+      diagnosisReport: null,
+      focusedCount: 0,
+      focusedFeedback: null,
+      coachSuggestionText: '',
+      coachSuggestionReason: ''
+    })
+    this._startPracticeSession('diagnosis')
+  },
+
+  showPlanIntro() {
+    this.setData({ aiMode: 'intro' })
+  },
+
+  startFocusedTraining() {
+    const report = this.data.diagnosisReport || {}
+    this.focusedHits = []
+    this.focusedBaselineRatio = report.avgAxialRatio || 0
+    this.setData({
+      aiMode: 'focused',
+      focusedCount: 0,
+      focusedFeedback: null,
+      coachSuggestionText: '',
+      coachSuggestionReason: ''
+    })
+    this._startPracticeSession('focused')
+  },
+
+  resetAITraining() {
+    if (this.data.practicing) return
+    this.diagnosisHits = []
+    this.focusedHits = []
+    this.focusedBaselineRatio = 0
+    this.setData({
+      aiMode: 'idle',
+      diagnosisCount: 0,
+      diagnosisReport: null,
+      focusedCount: 0,
+      focusedFeedback: null,
+      coachSuggestionText: '',
+      coachSuggestionReason: ''
+    })
+  },
+
+  _startPracticeSession(mode) {
     if (!this.data.connected) {
       wx.showToast({ title: '请先连接设备', icon: 'none' })
       return
     }
+
+    this.practiceMode = mode
+    this.bleManager.onData(this._handleBLEData)
 
     // 创建新会话
     this.currentSession = storage.createSession()
@@ -187,8 +258,8 @@ Page({
       coachSuggestionCls: 'neutral'
     })
 
-    console.log('[Monitor] 练习已开始, hitDetector:', !!this.hitDetector, ', bleManager.connected:', this.bleManager.connected)
-    wx.showToast({ title: '练习开始', icon: 'success' })
+    console.log('[Monitor] 练习已开始, mode:', mode, ', hitDetector:', !!this.hitDetector, ', bleManager.connected:', this.bleManager.connected)
+    wx.showToast({ title: mode === 'diagnosis' ? '开始5拍诊断' : mode === 'focused' ? '专项训练开始' : '练习开始', icon: 'success' })
   },
 
   endPractice() {
@@ -204,29 +275,12 @@ Page({
   },
 
   _endPractice() {
-    // 停止计时
-    if (this.practiceTimer) {
-      clearInterval(this.practiceTimer)
-      this.practiceTimer = null
-    }
-
-    // 保存会话
-    if (this.currentSession && this.currentSession.hits.length > 0) {
-      storage.saveSession(this.currentSession)
+    const hadHits = this.currentSession && this.currentSession.hits.length > 0
+    this._stopPracticeRuntime(true)
+    this.practiceMode = 'idle'
+    if (hadHits) {
       wx.showToast({ title: '练习已保存', icon: 'success' })
     }
-
-    // 保存残余原始数据
-    if (app.globalData.settings.rawDataEnabled && this.rawDataBuffer.length > 0 && this.currentSession) {
-      storage.saveRawData(this.currentSession.sessionId, this.rawDataBuffer)
-      this.rawDataBuffer = []
-    }
-
-    // 清除回调
-    this.bleManager.onData(null)
-    this.hitDetector = null
-    this.currentSession = null
-
     this.setData({ practicing: false, motionFeedbackVisible: false })
   },
 
@@ -269,30 +323,46 @@ Page({
     }
   },
 
+  _buildHitRecord(hitData, hitCount, extra = {}) {
+    return {
+      index: hitCount,
+      timestamp: new Date(hitData.timestamp).toISOString(),
+      speed_kmh: hitData.speed_kmh,
+      speed_mph: hitData.speed_mph,
+      omega_y: hitData.omega_y,
+      omega_z: hitData.omega_z,
+      omega_total: hitData.omega_total,
+      saturated: hitData.saturated,
+      axialRotationRatio: hitData.axialRotationRatio,
+      peakAxialRotation: hitData.peakAxialRotation,
+      waveform: hitData.waveform,
+      ...extra
+    }
+  },
+
   _onHitDetected(hitData) {
     const unit = this.data.unit
     const speed = unit === 'kmh' ? hitData.speed_kmh : hitData.speed_mph
     const hitCount = this.data.hitCount + 1
+
+    if (this.practiceMode === 'diagnosis') {
+      this._handleDiagnosisHit(hitData, speed, unit, hitCount)
+      return
+    }
+
+    if (this.practiceMode === 'focused') {
+      this._handleFocusedTrainingHit(hitData, speed, unit, hitCount)
+      return
+    }
+
     const coachSuggestion = this._generateCoachSuggestion(hitData)
 
     // 更新会话数据
     if (this.currentSession) {
-      this.currentSession.hits.push({
-        index: hitCount,
-        timestamp: new Date(hitData.timestamp).toISOString(),
-        speed_kmh: hitData.speed_kmh,
-        speed_mph: hitData.speed_mph,
-        omega_y: hitData.omega_y,
-        omega_z: hitData.omega_z,
-        omega_total: hitData.omega_total,
-        saturated: hitData.saturated,
-        // v1.1 新增
-        axialRotationRatio: hitData.axialRotationRatio,
-        peakAxialRotation: hitData.peakAxialRotation,
+      this.currentSession.hits.push(this._buildHitRecord(hitData, hitCount, {
         coachSuggestion: coachSuggestion.text,
-        coachReason: coachSuggestion.reason,
-        waveform: hitData.waveform
-      })
+        coachReason: coachSuggestion.reason
+      }))
     }
 
     // 计算统计数据
@@ -323,6 +393,232 @@ Page({
     }, 200)
 
     this._speakHitFeedback(speed, unit, coachSuggestion)
+  },
+
+  _handleDiagnosisHit(hitData, speed, unit, hitCount) {
+    const record = this._buildHitRecord(hitData, hitCount, {
+      coachSuggestion: '5拍诊断',
+      coachReason: '用于生成训练计划'
+    })
+
+    if (this.currentSession) {
+      this.currentSession.hits.push(record)
+    }
+
+    this.diagnosisHits.push({
+      speed_kmh: hitData.speed_kmh || 0,
+      omega_total: hitData.omega_total || 0,
+      axialRotationRatio: hitData.axialRotationRatio || 0,
+      peakAxialRotation: hitData.peakAxialRotation || 0,
+      saturated: !!hitData.saturated
+    })
+
+    const stats = this._calculateDisplayStats(unit, speed)
+    const count = Math.min(this.diagnosisHits.length, DIAGNOSIS_HIT_TARGET)
+    this.setData({
+      displaySpeed: speed,
+      hitCount,
+      maxSpeed: stats.maxSpeed,
+      avgSpeed: stats.avgSpeed,
+      speedAnimating: true,
+      saturatedWarning: hitData.saturated,
+      diagnosisCount: count,
+      motionFeedback: this._generateMotionFeedback(hitData)
+    })
+
+    setTimeout(() => {
+      this.setData({ speedAnimating: false })
+    }, 200)
+
+    this._speakHitFeedback(speed, unit, null)
+
+    if (this.diagnosisHits.length >= DIAGNOSIS_HIT_TARGET) {
+      const report = this._buildDiagnosisReport()
+      this._finishDiagnosis(report)
+    }
+  },
+
+  _handleFocusedTrainingHit(hitData, speed, unit, hitCount) {
+    const previous = this.focusedHits.length > 0 ? this.focusedHits[this.focusedHits.length - 1] : null
+    const feedback = this._generateFocusedFeedback(hitData, previous, hitCount)
+
+    if (this.currentSession) {
+      this.currentSession.hits.push(this._buildHitRecord(hitData, hitCount, {
+        coachSuggestion: feedback.voiceText,
+        coachReason: feedback.suggestionText
+      }))
+    }
+
+    this.focusedHits.push({
+      speed_kmh: hitData.speed_kmh || 0,
+      axialRotationRatio: hitData.axialRotationRatio || 0,
+      saturated: !!hitData.saturated
+    })
+
+    const stats = this._calculateDisplayStats(unit, speed)
+    const count = Math.min(this.focusedHits.length, FOCUSED_HIT_TARGET)
+    this.setData({
+      displaySpeed: speed,
+      hitCount,
+      maxSpeed: stats.maxSpeed,
+      avgSpeed: stats.avgSpeed,
+      speedAnimating: true,
+      saturatedWarning: hitData.saturated,
+      focusedCount: count,
+      focusedFeedback: feedback,
+      motionFeedback: this._generateMotionFeedback(hitData),
+      coachSuggestionText: feedback.voiceText,
+      coachSuggestionReason: feedback.suggestionText,
+      coachSuggestionCls: feedback.cls
+    })
+
+    setTimeout(() => {
+      this.setData({ speedAnimating: false })
+    }, 200)
+
+    this._speakHitFeedback(speed, unit, {
+      code: feedback.voiceCode,
+      text: feedback.voiceText
+    })
+
+    if (this.focusedHits.length >= FOCUSED_HIT_TARGET) {
+      setTimeout(() => {
+        if (this.practiceMode === 'focused') {
+          this._completeFocusedTraining()
+        }
+      }, 800)
+    }
+  },
+
+  _calculateDisplayStats(unit, fallbackSpeed) {
+    const speeds = this.currentSession && this.currentSession.hits.length > 0
+      ? this.currentSession.hits.map(h => unit === 'kmh' ? h.speed_kmh : h.speed_mph)
+      : [fallbackSpeed]
+    return {
+      maxSpeed: Math.max(...speeds),
+      avgSpeed: Math.round(speeds.reduce((a, b) => a + b, 0) / speeds.length * 10) / 10
+    }
+  },
+
+  _buildDiagnosisReport() {
+    const hits = this.diagnosisHits
+    const avg = (field) => {
+      if (!hits.length) return 0
+      return hits.reduce((sum, h) => sum + (h[field] || 0), 0) / hits.length
+    }
+    const ratios = hits.map(h => h.axialRotationRatio || 0)
+    const lowAxialCount = hits.filter(h => (h.axialRotationRatio || 0) < config.COACH_MIN_AXIAL_RATIO).length
+    const saturatedCount = hits.filter(h => h.saturated).length
+    const avgSpeed = Math.round(avg('speed_kmh'))
+    const avgAxialRatio = Math.round(avg('axialRotationRatio'))
+    const axialRange = ratios.length ? Math.round(Math.max(...ratios) - Math.min(...ratios)) : 0
+
+    return {
+      avgSpeed,
+      avgAxialRatio,
+      axialRange,
+      saturatedCount,
+      lowAxialCount,
+      mainIssueText: lowAxialCount >= 3
+        ? '多数击球内旋参与偏少，容易变成推拍'
+        : axialRange >= config.COACH_UNSTABLE_RATIO_RANGE
+          ? '内旋表现波动较大，动作释放还不稳定'
+          : '整体表现可以，继续巩固拍框领先的感觉',
+      recommendationTitle: '拍框先上专项',
+      recommendationReason: '先别急着把拍面对准球，先用拍框往上找球，让拍面到最后再转出来。'
+    }
+  },
+
+  _finishDiagnosis(report) {
+    this._stopPracticeRuntime(false)
+    this.practiceMode = 'idle'
+    this.setData({
+      aiMode: 'report',
+      practicing: false,
+      diagnosisReport: report,
+      coachSuggestionText: '',
+      coachSuggestionReason: '',
+      focusedFeedback: null
+    })
+    wx.showToast({ title: '诊断完成', icon: 'success' })
+  },
+
+  _generateFocusedFeedback(hitData, previous, hitCount) {
+    const ratio = Math.round(hitData.axialRotationRatio || 0)
+    const speed = Math.round(hitData.speed_kmh || 0)
+
+    if (hitData.saturated) {
+      return {
+        title: `第 ${hitCount} 拍`,
+        speedText: `拍头速度：可能被低估`,
+        ratioText: `内旋参与：数据不稳定`,
+        comparisonText: previous ? '这一拍数据波动较大' : '先建立本轮基准',
+        suggestionText: '先放松握拍，再用拍框找球。',
+        voiceCode: 'findBall',
+        voiceText: '没上拍好，再用拍框找球',
+        cls: 'declined'
+      }
+    }
+
+    if (!previous) {
+      return {
+        title: `第 ${hitCount} 拍`,
+        speedText: `拍头速度：${speed} km/h`,
+        ratioText: `内旋参与：${ratio}%`,
+        comparisonText: '先建立本轮基准',
+        suggestionText: '下一拍记住：拍框先上，像扔球一样往上甩。',
+        voiceCode: 'frameUp',
+        voiceText: '拍框先上',
+        cls: 'neutral'
+      }
+    }
+
+    const prevRatio = previous.axialRotationRatio || 0
+    const delta = Math.round(ratio - prevRatio)
+    const improved = delta >= 0
+
+    return {
+      title: `第 ${hitCount} 拍`,
+      speedText: `拍头速度：${speed} km/h`,
+      ratioText: `内旋参与：${ratio}%`,
+      comparisonText: `比上一拍${improved ? '高' : '低'} ${Math.abs(delta)}%`,
+      suggestionText: improved
+        ? '有进步，保持。下一拍继续用拍框找球，快碰到球时再让拍面转出来。'
+        : '没上拍好。下一拍再用拍框找球，别急着把拍面对准球。',
+      voiceCode: improved ? 'improvedKeep' : 'findBall',
+      voiceText: improved ? '有进步，保持' : '没上拍好，再用拍框找球',
+      cls: improved ? 'improved' : 'declined'
+    }
+  },
+
+  _completeFocusedTraining() {
+    this._stopPracticeRuntime(true)
+    this.practiceMode = 'idle'
+    this.setData({
+      aiMode: 'focusedDone',
+      practicing: false
+    })
+    wx.showToast({ title: '专项训练完成', icon: 'success' })
+  },
+
+  _stopPracticeRuntime(saveSession) {
+    if (this.practiceTimer) {
+      clearInterval(this.practiceTimer)
+      this.practiceTimer = null
+    }
+
+    if (saveSession && this.currentSession && this.currentSession.hits.length > 0) {
+      storage.saveSession(this.currentSession)
+    }
+
+    if (app.globalData.settings.rawDataEnabled && this.rawDataBuffer.length > 0 && this.currentSession) {
+      storage.saveRawData(this.currentSession.sessionId, this.rawDataBuffer)
+      this.rawDataBuffer = []
+    }
+
+    this.bleManager.onData(null)
+    this.hitDetector = null
+    this.currentSession = null
   },
 
   /**

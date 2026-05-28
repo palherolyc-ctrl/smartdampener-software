@@ -53,6 +53,80 @@
       </view>
     </view>
 
+    <!-- AI训练计划 demo -->
+    <view wx:if="{{!practicing && aiMode === 'idle'}}" class="card ai-plan-card">
+      <text class="ai-plan-title">AI教练训练</text>
+      <text class="ai-plan-desc">先完成 5 拍诊断，再生成专项训练建议。</text>
+      <button class="btn-primary ai-plan-btn" bindtap="startAIDiagnosis">开始5拍诊断</button>
+    </view>
+
+    <view wx:if="{{aiMode === 'diagnosis'}}" class="card ai-plan-card">
+      <text class="ai-plan-title">5拍诊断中</text>
+      <text class="ai-plan-desc">请按平时节奏完成 5 次发球，先不刻意调整动作。</text>
+      <view class="diagnosis-progress">
+        <text class="diagnosis-count">{{diagnosisCount}}</text>
+        <text class="diagnosis-total">/ {{diagnosisTarget}} 拍</text>
+      </view>
+    </view>
+
+    <view wx:if="{{aiMode === 'report' && diagnosisReport}}" class="card ai-report-card">
+      <text class="ai-plan-title">5拍诊断报告</text>
+      <view class="report-grid">
+        <view class="report-item">
+          <text class="report-value">{{diagnosisReport.avgSpeed}}</text>
+          <text class="report-label">平均速度 km/h</text>
+        </view>
+        <view class="report-item">
+          <text class="report-value">{{diagnosisReport.avgAxialRatio}}%</text>
+          <text class="report-label">平均内旋参与</text>
+        </view>
+        <view class="report-item">
+          <text class="report-value">{{diagnosisReport.axialRange}}%</text>
+          <text class="report-label">内旋波动</text>
+        </view>
+      </view>
+      <text class="report-issue">{{diagnosisReport.mainIssueText}}</text>
+      <view class="recommended-plan">
+        <text class="recommended-label">推荐专项</text>
+        <text class="recommended-title">{{diagnosisReport.recommendationTitle}}</text>
+        <text class="recommended-desc">{{diagnosisReport.recommendationReason}}</text>
+      </view>
+      <button class="btn-primary ai-plan-btn" bindtap="showPlanIntro">查看专项训练</button>
+    </view>
+
+    <view wx:if="{{aiMode === 'intro'}}" class="card ai-intro-card">
+      <text class="ai-plan-title">拍框先上专项</text>
+      <text class="intro-heading">训练目的</text>
+      <text class="intro-text">先别急着把拍面对准球，先用拍框往上找球，让拍面到最后再转出来。</text>
+      <text class="intro-heading">动作要点</text>
+      <view class="intro-steps">
+        <text>1. 上挥时先用拍框找球</text>
+        <text>2. 不要太早把拍面对准球</text>
+        <text>3. 像扔球一样往上甩，快碰到球时，拍面自然会顺势转出来</text>
+      </view>
+      <text class="intro-heading">本轮训练</text>
+      <text class="intro-text">完成 10 拍，每拍后比较上一拍，给你下一拍建议。</text>
+      <button class="btn-primary ai-plan-btn" bindtap="startFocusedTraining">开始专项训练</button>
+    </view>
+
+    <view wx:if="{{aiMode === 'focused'}}" class="card focused-card">
+      <text class="ai-plan-title">拍框先上专项</text>
+      <text class="ai-plan-desc">第 {{focusedCount}} / {{focusedTarget}} 拍</text>
+      <view wx:if="{{focusedFeedback}}" class="focused-feedback focused-{{focusedFeedback.cls}}">
+        <text class="focused-title">{{focusedFeedback.title}}</text>
+        <text>{{focusedFeedback.speedText}}</text>
+        <text>{{focusedFeedback.ratioText}}</text>
+        <text>{{focusedFeedback.comparisonText}}</text>
+        <text class="focused-suggestion">{{focusedFeedback.suggestionText}}</text>
+      </view>
+    </view>
+
+    <view wx:if="{{aiMode === 'focusedDone'}}" class="card ai-plan-card">
+      <text class="ai-plan-title">专项训练完成</text>
+      <text class="ai-plan-desc">本轮 10 拍已完成，训练记录已保存。</text>
+      <button class="btn-primary ai-plan-btn" bindtap="resetAITraining">重新开始AI训练</button>
+    </view>
+
     <!-- v1.2 动作反馈 -->
     <view wx:if="{{motionFeedback.length > 0}}" class="card motion-feedback-card">
       <view class="feedback-cols">
@@ -64,7 +138,7 @@
     </view>
 
     <!-- AI教练下一拍建议 -->
-    <view wx:if="{{coachSuggestionText}}" class="card coach-card coach-{{coachSuggestionCls}}">
+    <view wx:if="{{coachSuggestionText && aiMode !== 'focused'}}" class="card coach-card coach-{{coachSuggestionCls}}">
       <text class="coach-label">下一拍建议</text>
       <text class="coach-main">{{coachSuggestionText}}</text>
       <text class="coach-reason">{{coachSuggestionReason}}</text>
@@ -84,10 +158,10 @@
 
     <!-- 操作按钮 -->
     <view class="action-area">
-      <button wx:if="{{!practicing}}" class="btn-primary" bindtap="startPractice">
-        开始练习
+      <button wx:if="{{!practicing && aiMode === 'idle'}}" class="btn-primary" bindtap="startPractice">
+        开始普通练习
       </button>
-      <button wx:else class="btn-danger" bindtap="endPractice">
+      <button wx:elif="{{practicing}}" class="btn-danger" bindtap="endPractice">
         结束练习
       </button>
     </view>
